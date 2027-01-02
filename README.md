@@ -47,4 +47,4 @@ This resulted in these model statistics:
 | R^2 |  0.82 |
 | Adj. R^2 | 0.81 |
 
-To read more about this model's performance against some simpler models and to see some pretty graphs, please read the full report I wrote [here](findings/report/report.pdf).
+To read more about this model's performance against some simpler models and to see some pretty graphs, please read the full report I wrote [here](findings/report.pdf).

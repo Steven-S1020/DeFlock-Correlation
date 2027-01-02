@@ -172,7 +172,7 @@
 
 \noindent Using the \texttt{leaps} R package, the best-subset selection method was applied to determine the optimal predictors for models of each size. The code in Listing \ref{lst:leapsUsage} shows how this was implemented, using a backward elimination strategy with \texttt{alpr\_total} as the response variable.
 
-\lstinputlisting[float=htbp, caption={Leaps Usage}, label={lst:leapsUseage}]{listings/leaps-example.r}
+\lstinputlisting[float=htbp, caption={Leaps Usage}, label={lst:leapsUsage}]{listings/leaps-example.r}
 
 
 \noindent Figure \ref{figs:LeapsUS} shows how the adjusted $R^2$ changes with model size for the US data. Figure \ref{figs:LeapsRegions} extends this analysis across all four US Census regions.
@@ -217,7 +217,7 @@
     \hat Y = \hat b_0 + \hat b_1 X_1 + \hat b_2 X_2 + \cdots + \hat b_k X_k
 \end{equation}\captionof*{equation}{Multiple Linear Regression Equation}
 
-\noindent Table \ref{tab:MLRMW} presents the coefficients for the MW Model. Table \ref{tab:MLRS} presents the coefficients for the South Model.
+\noindent Table \ref{tab:MLRMW} presents the coefficients for the MW Model. Table \ref{tab:MLRS} presents the coefficients for the South Model. Note that pop stands for population, pct stands for percent, AIAN stands for American Indian and Alaskan Native, and NH stands for not Hispanic.
 
 \begin{table}[htbp]
 \centering
@@ -337,7 +337,7 @@
     \begin{tabular}{|l|c|c|}
     \hline
        & Old Model & New Model \\\hline
-      $RSS$ & $30.57$ & $29.35$ \\\hline
+      $RSS$ & $33.57$ & $29.35$ \\\hline
       $R^2$ & $0.9123$ & $0.8321$ \\\hline
       $adjusted\ R^2$ & $0.9112$ & $0.8299$\\\hline
     \end{tabular}

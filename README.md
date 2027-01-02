@@ -1,81 +1,50 @@
-Census Variables:
-- DP02:
-    DP02_0016E: avg household size
-    DP02_0017E: avg family size
-    DP02_0018E: pop in households
-    DP02_0053E: pop in school
-    Add: Population in school not in college or graduate.(DP02_0053E - DP02_0058E)
-    DP02_0058E: pop in college
-    DP02_0060E: attainment < 8th
-    DP02_0061E: attainment 9th:12th
-    Add: Educational Attainment, less than 12th no diploma.(DP02_0060E + DP02_0061E)
-    DP02_0067E: attainment > 12th
-    DP02_0068E: attainment > bachelor's
-    DP02_0070E: pop veterans
-    DP02_0089E: pop native
-    DP02_0094E: pop foreign-born
-    DP02_0096E: naturalized citizen
-    DP02_0097E: not citizen
-    DP02_0106E: foreign-born europe
-    DP02_0107E: foreign-born asia
-    DP02_0108E: foreign-born africa
-    DP02_0109E: foreign-born oceania
-    DP02_0110E: foreign-born latin america
-    DP02_0111E: foreign-born north america
-    DP02_0153E: households with computer
-    DP02_0154E: households with internet
+<h1 align="center">
+  ALPR Correlations
+</h1>
 
-- DP03: 
-    DP03_0002E: pop in labor force
-    DP03_0003E: civilian labor force
-    DP03_0004E: civilian labor force employed
-    DP03_0005E: civilian labor force unemployed
-    DP03_0006E: armed forces
-    DP03_0007E: pop not in labor force
-    DP03_0019E: work commute drove alone
-    DP03_0020E: work commute carpooled
-    DP03_0021E: work commute public transport
-    DP03_0022E: work commute walked
-    DP03_0023E: work commute other
-    DP03_0024E: work commute from home
-    DP03_0025E: work commute avg time minutes
-    DP03_0047E: worker class private or salary
-    DP03_0048E: worker class government
-    DP03_0049E: worker class self-employed
-    DP03_0050E: worker class unpaid family
-    DP03_0062E: median household income dollars
-    DP03_0063E: avg household income dollars
-    DP03_0095E: pop noninstitutionalized
-    DP03_0096E: pop with health insurance
-    DP03_0099E: pop without health insurance
+## Background Information:
+
+### What is an ALPR?
+- ALPR stands for Automatic License Plate Reader
+- ALPRs capture and analyze images of all passing vehicles using AI
+- Data like:
+    - Make
+    - Model
+    - Color
+    - Cosmetic Damage
+    - etc.
+
+### Who cares?
+- Collects data on millions of vehicles regardless of whether the driver is suspected of a crime
+- Data is stored for long periods of time, creating a record of your location history
+- Data from ALPRs have led to wrongful arrests, profiling, and stalking of ex-partners by police officers
+- There is no substantial data/research that shows that ALPRs effectively prevent crime
+- The main ALPR vendor is Flock Safety, many of their cameras have documented security vulnerabilities that they deny existing
 
 
+## Research Question:
 
-- DP05: 
-    DP05_0001E: pop total
-    DP05_0002E: pop male
-    DP05_0003E: pop female
-    DP05_0090E: pop hispanic alone
-    DP05_0096E: pop white alone
-    DP05_0097E: pop black alone
-    DP05_0098E: pop american indian and alaska native alone
-    DP05_0100E: pop native hawaiian or other pacific islander alone
-    DP05_0101E: pop other race alone
-    DP05_0102E: pop two or more races
-    DP05_0106E: pop citizen over 18
-    DP05_0107E: pop citizen over 18 male
-    DP05_0108E: pop citizen over 18 female
+### Is there a correlation between ALPR total counts and the US Census on a by county level?
 
+## Findings:
 
+Splitting the US into its four regions (MW, NE, W, S), I found the most significant findings in the Midwest region. Using an r package called ``leaps``, I selected a 7-predictor model. This model included these predictors:
 
+*Let me preface this with, that in my opinion the US Census categorizes race/ethnicity in a very confusing way.*
 
+- Population, not Hispanic, American Indian and Alaskan Native
+- Population, not Hispanic, some other
+- Population, not Hispanic, Asian
+- Population of unhoused individuals
+- Population of households using foodstamps/SNAP
+- Percent, not Hispanic, Asian
+- Percent, not Hispanic, some other
 
+This resulted in these model statistics:
+| Stat. | Value |
+| --- | --- |
+| RSS | 33.57 |
+| R^2 |  0.82 |
+| Adj. R^2 | 0.81 |
 
-
-
-
-
-
-
-
-
+To read more about this model's performance against some simpler models and to see some pretty graphs, please read the full report I wrote [here](findings/report/report.pdf).

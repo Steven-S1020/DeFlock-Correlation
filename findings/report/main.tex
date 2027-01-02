@@ -1,0 +1,445 @@
+\documentclass{article}
+\usepackage[margin = 1.2 in]{geometry}
+\usepackage{graphicx} % Required for inserting images
+\usepackage[skip=5pt plus1pt, indent=20pt]{parskip}
+\usepackage{indentfirst}
+\usepackage{mathtools}
+\usepackage{multicol}
+\usepackage{wrapfig}
+\usepackage[style=numeric]{biblatex}
+\addbibresource{biblio.bib}
+\usepackage{amsmath}
+\usepackage{setspace}
+\usepackage[T1]{fontenc}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{upquote}
+\usepackage{subcaption}
+\usepackage{caption}
+\usepackage{booktabs}
+
+% --- Listings Style ---
+\definecolor{lst@bg}{RGB}{250,250,250}
+\definecolor{lst@frame}{RGB}{210,210,210}
+\definecolor{lst@keyword}{RGB}{0,90,160}
+\definecolor{lst@string}{RGB}{160,60,0}
+\definecolor{lst@comment}{RGB}{100,120,100}
+\definecolor{lst@number}{RGB}{120,60,160}
+
+\lstdefinestyle{academic-r}{
+  language=R,
+  % --- fonts ---
+  basicstyle    = \small\ttfamily,
+  keywordstyle  = \color{lst@keyword}\bfseries,
+  stringstyle   = \color{lst@string},
+  commentstyle  = \color{lst@comment}\itshape,
+  % --- background & frame ---
+  backgroundcolor = \color{lst@bg},
+  frame           = single,
+  framerule       = 0.4pt,
+  rulecolor       = \color{lst@frame},
+  frameround      = ffff,
+  % --- spacing & layout ---
+  xleftmargin   = 8pt,
+  xrightmargin  = 8pt,
+  aboveskip     = 1em,
+  belowskip     = 0.5em,
+  % --- line handling ---
+  breaklines        = true,
+  breakatwhitespace = true,
+  columns           = flexible,
+  keepspaces        = true,
+  tabsize           = 2,
+  % --- numbers & literals ---
+  literate = {<-}{{$\leftarrow$}}{2}
+             {->}{{$\rightarrow$}}{2}
+             {~}{{$\sim$}}{1},
+  % --- misc ---
+  showstringspaces = false,
+  upquote          = true,
+  captionpos       = b,
+}
+
+\lstset{style=academic-r}
+
+\title{ALPR and US Census Correlations}
+\author{Steven Stokes \\ MATH 544, Final Report \\ April 21, 2026}
+
+% --- Document ---
+\doublespacing
+
+\begin{document}
+
+\maketitle
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+% -------------------------------------------------------
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+\noindent This research investigates the correlation between US Census ACS 5-Year estimates and Automated License Plate Reader (ALPR) counts at the county level. ALPRs are devices that use AI to scan passing vehicles and log associated data, capturing not only license plate numbers but also vehicle make, model, color, and identifying features. One key limitation of this project stems from reliance on OpenStreetMap (OSM) \cite{osm}, a crowd-sourced, open-source geographic database. Because ALPRs are a relatively recent technology, there is no guarantee that all of them have been recorded in OSM. Additionally, counties with lower populations may have fewer ALPRs documented in the database.
+
+\noindent Collection of this data was done by using the Overpass turbo website \cite{osmtest} to test API queries to the OSM. Then using different data tables on the Census Bureau Data website \cite{census} to determine which columns of the ACS 5-Year to pull. Finally using all of this information about the relevant APIs, Python scripts were developed to pull and clean all of the data. All of the code for this project can be found at \cite{repo}.
+
+\noindent This research involves three categories of variables: Identification Variables (\texttt{GEO\_ID, name, state, state\_fips, full\_fips}), a Response Variable (\texttt{alpr\_total}), and Predictor Variables (\texttt{avg\_household\_size, pop\_foreign\_born, work\_commute\_drove\_alone}, etc.). A central challenge has been determining which Census variables show meaningful correlation with ALPR counts. Starting from an initial pool of approximately 44 Census variables, the \texttt{leaps} R package was used alongside other selection methods to identify the strongest predictors while avoiding overfitting. Model performance was evaluated using metrics such as residual standard error, adjusted $R^2$, AIC, BIC, and Mallows' $C_p$. The goal of this research is to produce a model that predicts county-level ALPR prevalence at a statistically significant level. The final model focuses on the Midwest region, achieving an adjusted $R^2$ of $0.9112$.
+
+% -------------------------------------------------------
+\section{Background}
+
+\subsection{What is an ALPR?}
+
+\noindent An Automated License Plate Reader (ALPR) is a device that uses artificial intelligence to capture and analyze images of all passing vehicles. Beyond reading license plate numbers, these systems also record the make, model, color, and identifying features of vehicles such as dents, roof racks, and bumper stickers.
+
+\noindent ALPRs collect data on millions of vehicles regardless of whether the driver is suspected of any crime. This data is stored for long periods of time, creating a detailed record of an individual's location history. Documented harms from ALPR data include wrongful arrests, racial profiling, and stalking of individuals by law enforcement officers. Notably, there is no substantial data or research demonstrating that ALPRs effectively prevent crime. The main ALPR vendor is Flock Safety, and many of their cameras have documented security vulnerabilities that the company has denied.
+
+\subsection{Preparation and Literature Review}
+
+\noindent When preparing for this project, the main area of effort was data collection. Many different iterations of Python scripts were written to retrieve the correct data \cite{repo}. For the ALPR total by county, this was obtained from the OpenStreetMap (OSM) database \cite{osm}. OSM came to the researcher's attention through DeFlock \cite{deflock}, a project focused on mapping and tracking the spread of ALPR cameras.
+
+\noindent The second source of data required for this research was the US Census data, specifically the ACS 5-Year. Before writing a Python script to pull this data, the Census Data Explorer was used to identify the relevant data tables and variables \cite{census}. The three data tables pulled from were DP02, DP03, and DP05 \cite{CensusDP02, CensusDP03, CensusDP05}.
+
+\noindent Finding literature specifically about county-level ALPR counts and Census data was largely impossible. However, some papers provided guidance on which predictors to explore, including the percent of support for the last Republican candidate and various forms of participation in the 287(g) Program \cite{Wirth}.
+
+% -------------------------------------------------------
+\section{Data and Assumptions}
+
+\subsection{Assumptions}
+
+\noindent Due to the nature of the OpenStreetMap (OSM), a few assumptions must be made for this research. The main assumption is to filter out all counties where $\texttt{alpr\_total} = 0$. Since OSM is a crowd-sourced database, it does not contain every ALPR camera actually deployed. Counties with smaller populations will tend to have fewer people who document the locations of these cameras.
+
+\noindent This filtering rationale also explains why models for the Northeast, South, and West regions of the US are not presented. The majority of ALPRs documented on OSM are in the Midwest, suggesting that higher documentation density in that region yields more reliable models. The analysis therefore focuses on the full US model and the Midwest (MW) model.
+
+\subsection{Predictor Variables}
+
+\noindent Using the four main data tables from the ACS 5-Year, approximately 60 variables were selected from the roughly 400 available. This seemed like a good subset, but when predictor selection methods were applied, many linear dependencies emerged. These included variables that sum to another variable, for example \texttt{pop\_male + pop\_female = pop\_total}. After removing such redundant variables, the working subset shrank to 43.
+
+\noindent Additionally, variables from the 287(g) participation data \cite{287g} were incorporated to represent local immigration enforcement participation. These were encoded as the factor variables \texttt{task\_force\_model}, \texttt{jail\_enforcement\_model}, and \texttt{warrant\_service\_officer}.
+
+% -------------------------------------------------------
+\section{Exploratory Analysis and Variable Selection}
+
+\subsection{Correlation}
+
+\noindent To ensure a sound set of predictor variables, pairwise correlations were examined across all candidate variables. If two predictors had a high correlation with each other, it would be difficult to disentangle their individual effects on the response variable. Figure \ref{figs:CorrMain} shows the full correlation matrix for the candidate predictors.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figures/CorrMain.png}
+  \caption{Full Correlation Matrix of Candidate Predictors}
+  \label{figs:CorrMain}
+\end{figure}
+
+\noindent Figure \ref{figs:CorrPlots} shows the reduced correlation plots for the final predictor subsets used in each model.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}{0.47\textwidth}
+    \includegraphics[width=\linewidth]{figures/CorrPlotMW.png}
+    \caption{US Model}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.47\textwidth}
+    \includegraphics[width=\linewidth]{figures/CorrPlotS.png}
+    \caption{MW Model}
+  \end{subfigure}
+  \caption{Correlation Plot for Each Model's Final Variable Subset}
+  \label{figs:CorrPlots}
+\end{figure}
+
+\noindent Another way to examine correlation is through a Scatter Plot Matrix. Figure \ref{figs:SM} confirms that none of the final variables exhibit a problematic visible linear correlation with one another. Some scatter plots do show a linear relationship, but also violate the constant variance assumption (e.g., White and Hispanic), and those variables were retained.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}{0.45\textwidth}
+    \includegraphics[width=\linewidth]{figures/ScatterMatrixMW.png}
+    \caption{US Model}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.45\textwidth}
+    \includegraphics[width=\linewidth]{figures/ScatterMatrixS.png}
+    \caption{MW Model}
+  \end{subfigure}
+  \caption{Scatter Plot Matrix of Relevant Variables for Each Model}
+  \label{figs:SM}
+\end{figure}
+
+\subsection{Predictor Selection with \texttt{leaps}}
+
+\noindent Using the \texttt{leaps} R package, the best-subset selection method was applied to determine the optimal predictors for models of each size. The code in Listing \ref{lst:leapsUsage} shows how this was implemented, using a backward elimination strategy with \texttt{alpr\_total} as the response variable.
+
+\lstinputlisting[float=htbp, caption={Leaps Usage}, label={lst:leapsUseage}]{listings/leaps-example.r}
+
+
+\noindent Figure \ref{figs:LeapsUS} shows how the adjusted $R^2$ changes with model size for the US data. Figure \ref{figs:LeapsRegions} extends this analysis across all four US Census regions.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/leapsUS.png}
+  \caption{Adjusted $R^2$ vs.\ Number of Variables for the US Model}
+  \label{figs:LeapsUS}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/leapsRegions.png}
+  \caption{Adjusted $R^2$ vs.\ Number of Variables Across US Census Regions}
+  \label{figs:LeapsRegions}
+\end{figure}
+
+\noindent To further guide model size selection for the Midwest and South, the BIC scores across model sizes were compared. As shown in Figure \ref{figs:BIC}, the BIC curve suggests a model of size 8 and 7 as an optimal choice.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/bicPlot.png}
+  \caption{BIC Score by Model Size for the Midwest and South Model}
+  \label{figs:BIC}
+\end{figure}
+
+% -------------------------------------------------------
+\section{Fitted Models and Analysis}
+
+\subsection{Model Summaries}
+
+\noindent For the MW Model, the \texttt{leaps} analysis led to selection of a 7-predictor model. For the South, the selection pointed to a 8-predictor model.
+
+\subsection{Multiple Linear Regression Results}
+
+\noindent Using the \texttt{lm()} function in R, the $b_i$ coefficients for each Multiple Linear Regression (MLR) model were estimated. The general MLR equation is given by:
+
+\captionsetup[equation]{font=bf}
+
+\begin{equation}\label{eq:MLR}
+    \hat Y = \hat b_0 + \hat b_1 X_1 + \hat b_2 X_2 + \cdots + \hat b_k X_k
+\end{equation}\captionof*{equation}{Multiple Linear Regression Equation}
+
+\noindent Table \ref{tab:MLRMW} presents the coefficients for the MW Model. Table \ref{tab:MLRS} presents the coefficients for the South Model.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{|l|l|rrrr|}
+  \hline
+  Term & Predictor & Estimate & Std. Error & t value & Pr($>$$|$t$|$) \\\hline\hline
+  $b_0$ & (Intercept) & 3.3414 & 2.5236 & 1.32 & 0.1861 \\\hline
+  $b_1$ & pop\_NH\_AIAN & -0.0060 & 0.0024 & -2.54 & 0.0114 \\\hline
+  $b_2$ & pop\_NH\_some\_other & 0.0620 & 0.0037 & 16.83 & 0.0000 \\\hline
+  $b_3$ & pop\_NH\_asian & -0.0009 & 0.0002 & -5.05 & 0.0000 \\\hline
+  $b_4$ & pop\_unhoused & -0.0038 & 0.0007 & -5.63 & 0.0000 \\\hline
+  $b_5$ & pop\_households\_fs\_snap & 0.0034 & 0.0003 & 13.14 & 0.0000 \\\hline
+  $b_6$ & pct\_NH\_asian & 8.3541 & 1.0904 & 7.66 & 0.0000 \\\hline
+  $b_7$ & pct\_NH\_some\_other & -16.2872 & 5.8151 & -2.80 & 0.0053 \\\hline
+\end{tabular}
+
+\vspace{1ex}
+
+\begin{tabular}{|l|r|}
+    \hline
+    $RSS$ & $33.57$ \\\hline
+    $R^2$ & $0.9123$ \\\hline
+    $adjusted\ R^2$ & $0.9112$ \\\hline
+\end{tabular}
+\caption{MLR Summary for the MW Model}
+\label{tab:MLRMW}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{|l|l|rrrr|}
+  \hline
+  Term & Predictor & Estimate & Std. Error & t value & Pr($>$$|$t$|$) \\\hline\hline
+  $b_0$ & (Intercept) & -39.1287 & 34.9252 & -1.12 & 0.2629 \\\hline
+  $b_1$ & pct\_households\_fs\_snap & -2.1968 & 0.4129 & -5.32 & 0.0000 \\\hline
+  $b_2$ & pop\_NH\_NHPI & 0.0348 & 0.0110 & 3.16 & 0.0016 \\\hline
+  $b_3$ & pop\_NH\_some\_other & -0.0157 & 0.0030 & -5.28 & 0.0000 \\\hline
+  $b_4$ & pop\_NH\_asian & 0.0040 & 0.0002 & 20.94 & 0.0000 \\\hline
+  $b_5$ & pop\_NH\_black & 0.0006 & 0.0001 & 9.78 & 0.0000 \\\hline
+  $b_6$ & pop\_households\_fs\_snap & 0.0023 & 0.0003 & 7.15 & 0.0000 \\\hline
+  $b_7$ & pct\_NH\_asian & -16.6378 & 1.5431 & -10.78 & 0.0000 \\\hline
+  $b_8$ & pct\_private\_wage\_salary\_workers & 1.1901 & 0.4433 & 2.69 & 0.0074 \\\hline
+\end{tabular}
+
+\vspace{1ex}
+
+\begin{tabular}{|l|r|}
+    \hline
+    $RSS$ & $60.38$ \\\hline
+    $R^2$ & $0.8158$ \\\hline
+    $adjusted\ R^2$ & $0.8137$ \\\hline
+\end{tabular}
+\caption{MLR Summary for the Southern Model}
+\label{tab:MLRS}
+\end{table}
+
+\newpage
+
+\noindent Using Equation \eqref{eq:MLR} and the estimated coefficients, the fitted models are:
+
+\begin{align}
+\begin{aligned}
+    \hat Y =&\ 3.3414 - 0.0060 X_1 + 0.0620 X_2 - 0.0009 X_3 \\
+            &- 0.0038 X_4 + 0.0034 X_5 + 8.3541 X_6 - 16.2872 X_7
+\end{aligned}
+\quad
+\begin{aligned}
+    X_1 &= \text{pop\_NH\_AIAN} \\
+    X_2 &= \text{pop\_NH\_some\_other} \\
+    X_3 &= \text{pop\_NH\_asian} \\
+    X_4 &= \text{pop\_unhoused} \\
+    X_5 &= \text{pop\_households\_fs\_snap} \\
+    X_6 &= \text{pct\_NH\_asian} \\
+    X_7 &= \text{pct\_NH\_some\_other}
+\end{aligned}
+\label{eq:modelMW_side}
+\end{align}
+\captionof*{equation}{MW Model}
+
+\begin{align}
+\begin{aligned}
+    \hat Y =&\ -39.1287 - 2.1968 X_1 + 0.0348 X_2 - 0.0157 X_3 \\
+            &+ 0.0040 X_4 + 0.0006 X_5 + 0.0023 X_6 \\
+            &- 16.6378 X_7 + 1.1901 X_8
+\end{aligned}
+\quad
+\begin{aligned}
+    X_1 &= \text{pct\_households\_fs\_snap} \\
+    X_2 &= \text{pop\_NH\_NHPI} \\
+    X_3 &= \text{pop\_NH\_some\_other} \\
+    X_4 &= \text{pop\_NH\_asian} \\
+    X_5 &= \text{pop\_NH\_black} \\
+    X_6 &= \text{pop\_households\_fs\_snap} \\
+    X_7 &= \text{pct\_NH\_asian} \\
+    X_8 &= \text{pct\_private\_wage\_salary\_workers}
+\end{aligned}
+\label{eq:modelS_side}
+\end{align}
+\captionof*{equation}{Southern Model}
+
+% -------------------------------------------------------
+\section{Cook's Distance and Influential Points}
+
+\noindent Cook's Distance was used to identify influential points in both models and to test whether their removal improved model fit. Two common thresholds are $D_i > 1$ and $D_i > \frac{4}{n}$, where $n$ is the number of observations. The threshold $D_i > 1$ was used here, since applying $\frac{4}{n}$ resulted in removing a large number of points and caused nearly all predictors to become statistically insignificant — suggesting that a new model with different predictors would be needed.
+
+\subsection{MW Model}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/cooksMW.png}
+  \caption{Cook's Distance Plot for the MW Model}
+  \label{figs:CooksMW}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{|l|c|c|}
+    \hline
+       & Old Model & New Model \\\hline
+      $RSS$ & $30.57$ & $29.35$ \\\hline
+      $R^2$ & $0.9123$ & $0.8321$ \\\hline
+      $adjusted\ R^2$ & $0.9112$ & $0.8299$\\\hline
+    \end{tabular}
+    \caption{MW Model: Effect of Removing Leverage Points}
+    \label{tab:cooksMW}
+\end{table}
+
+\noindent Looking at Table \ref{tab:cooksMW}, we see that $R^2$ and $adjusted\ R^2$ both lower. As well, many predictors obtain lower p-values. Because of this, I won't be removing these points.
+
+\newpage
+
+\subsection{S Model}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/cooksS.png}
+  \caption{Cook's Distance Plot for the S Model}
+  \label{figs:CooksS}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{|l|c|c|}
+    \hline
+       & Old Model & New Model \\\hline
+      $RSS$ & $60.38$ & $40.33$ \\\hline
+      $R^2$ & $0.8158$ & $0.7898$ \\\hline
+      $adjusted\ R^2$ & $0.8137$ & $0.7874$\\\hline
+    \end{tabular}
+    \caption{S Model: Effect of Removing Leverage Points}
+    \label{tab:cooksS}
+\end{table}
+
+\noindent Looking at Table \ref{tab:cooksS}, we see that $R^2$ and $adjusted\ R^2$ both lower. As well, many predictors obtain lower p-values. Because of this, I won't be removing these points.
+
+\newpage
+
+
+% -------------------------------------------------------
+\section{Model Effectiveness}
+
+\noindent To evaluate how well the MW model performs relative to simpler baseline models, AIC, BIC, and Mallows' $C_p$ were compared across several models. Table \ref{tab:effectiveness} shows that the full 12-predictor MW model substantially outperforms simple one- or two-predictor alternatives on all three metrics.
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{|l|rrr|}
+        \hline
+        Model & $AIC$ & $BIC$ & $Mallows'\ C_p$ \\\hline\hline
+        $\hat Y = b_0 + b_1 X_p$ & 5458.895 & 5471.765 & 319.5907 \\\hline
+        $\hat Y = b_0 + b_1 X_c$ & 5423.904 & 5436.773 & 265.8734 \\\hline
+        $\hat Y = b_0 + b_1 X_p + b_2 X_c$ & 5421.866 & 5439.025 & 261.8961 \\\hline
+        Final MW Model (12 predictors) & 5331.797 & 5391.853 & 135.0724 \\\hline
+    \end{tabular}
+    \caption{Model Effectiveness Comparison}
+    \label{tab:effectiveness}
+\end{table}
+
+\noindent\small{$X_p$: \texttt{pop\_total} \quad $X_c$: \texttt{pop\_commute\_drove\_or\_carpooled}}
+\normalsize
+
+\noindent The final MW model's $C_p = 135.07$ is far lower than the simpler models, indicating that much of the explainable variance in ALPR totals is captured by the selected Census predictors.
+
+% -------------------------------------------------------
+\section{Regression Pitfalls}
+
+\subsection{Multicollinearity}
+
+\noindent Multicollinearity was the primary methodological challenge encountered in this analysis. The ACS 5-Year data contains many variables that are mathematically related (e.g., percentages of subgroups that sum to 100), which created near-singular covariance matrices and inflated standard errors. The iterative process used to address this was:
+
+\begin{enumerate}
+    \item Examine the correlation plot for highly correlated variable pairs.
+    \item Remove one variable from each highly correlated pair.
+    \item Re-examine the updated correlation plot.
+    \item Re-run \texttt{leaps} to identify new best-subset predictors.
+    \item Repeat until no severe multicollinearity remains.
+\end{enumerate}
+
+\noindent This process led to the working dataset being reduced from roughly 44 candidate variables to 30 variables, and ultimately to the final model predictor sets.
+
+% -------------------------------------------------------
+\section{Future Work}
+
+\noindent Several directions exist for extending this research:
+
+\begin{itemize}
+    \item \textbf{Test More Predictors:} The current models are limited to variables available in the ACS 5-Year DP02, DP03, and DP05 tables. Incorporating additional tables or external datasets (e.g., local crime statistics, municipal budget data) could improve predictive power.
+    \item \textbf{Test More Transformations:} The current models use untransformed predictors. Applying log or Box-Cox transformations to skewed variables may better satisfy the constant-variance assumption and improve fit.
+    \item \textbf{Add a Time Series Aspect:} ALPR adoption has been growing rapidly. Using multiple years of ACS data and OSM snapshots could enable a longitudinal model that captures the rate of ALPR spread over time.
+    \item \textbf{Expand to Other Regions:} Once OSM documentation of ALPRs improves in the Northeast, South, and West, models for those regions can be developed and compared to the Midwest results.
+\end{itemize}
+
+% -------------------------------------------------------
+\section{Conclusion}
+
+\noindent This research demonstrated that US Census ACS 5-Year data can be used to build statistically significant models predicting county-level ALPR totals. The final Midwest model, using 7 predictors selected via BIC-guided best-subset regression, achieved an adjusted $R^2$ of $0.9112$, explaining over 91\% of the variance in ALPR counts across Midwest counties. The South model achieved an adjusted $R^2$ of $0.8137$ using 8 predictors.
+
+\noindent The strongest predictors were population-based counts (particularly households receiving SNAP benefits) and the racial/ethnic composition percentages of counties. The association between racial composition and ALPR prevalence is a noteworthy finding that warrants careful interpretation in light of the documented harms from ALPR surveillance, including racial profiling and wrongful arrests.
+
+\noindent The primary limitations of this study remain the crowd-sourced nature of the OSM data and the resulting under-documentation of ALPRs in less-populated counties. Future work incorporating time series data, broader predictor sets, and improved ALPR documentation will be critical to building a more complete picture of ALPR deployment across the United States.
+
+% --- Numbered References ---
+\clearpage
+\printbibliography
+
+\end{document}
